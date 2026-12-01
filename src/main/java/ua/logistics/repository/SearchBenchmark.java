@@ -3,74 +3,89 @@ package ua.logistics.repository;
 import ua.logistics.model.Vehicle;
 
 import java.util.List;
-import java.util.Optional;
 
 public class SearchBenchmark {
 
-    private static final int DATASET_SIZE = 100_000;
-    private static final int WARMUP_ITERATIONS = 5;
-    private static final int MEASURED_ITERATIONS = 15;
-
-    private SearchBenchmark() {
-    }
+    private static final int ITEM_COUNT = 100_000;
+    private static final int WARMUP_ITERATIONS = 5_000;
+    private static final int MAP_BATCH_SIZE = 10_000;
+    private static final int LIST_BATCH_SIZE = 100;
+    private static final int ROUNDS = 7;
 
     public static void main(String[] args) {
-        IdentityExtractor<Vehicle> vinExtractor = Vehicle::vinCode;
-        GenericRepository<Vehicle> repository = new GenericRepository<>("BenchmarkVehicles", vinExtractor);
+        GenericRepository<Vehicle> repo = new GenericRepository<>("BenchmarkVehicles", Vehicle::vinCode);
 
-        for (int i = 0; i < DATASET_SIZE; i++) {
-            String vin = String.format("VIN%08d", i);
-            repository.add(new Vehicle(vin, "Actros", 18000.0));
+        for (int i = 0; i < ITEM_COUNT; i++) {
+            String vin = String.format("VIN%07d0000000", i);
+            repo.add(new Vehicle(vin, "Model-" + i, 10000.0 + (i % 5000)));
         }
 
-        List<Vehicle> itemsList = repository.findAll();
-        String firstKey = String.format("VIN%08d", 0);
-        String lastKey = String.format("VIN%08d", DATASET_SIZE - 1);
-        String missingKey = "VIN99999999";
+        List<Vehicle> snapshotList = repo.findAll();
+        String firstId = snapshotList.get(0).vinCode();
+        String lastId = snapshotList.get(snapshotList.size() - 1).vinCode();
+        String missingId = "VIN9999999999999";
 
-        for (int w = 0; w < WARMUP_ITERATIONS; w++) {
-            repository.findByIdentity(firstKey);
-            repository.findByIdentity(lastKey);
-            repository.findByIdentity(missingKey);
-            linearSearch(itemsList, firstKey, vinExtractor);
-            linearSearch(itemsList, lastKey, vinExtractor);
-            linearSearch(itemsList, missingKey, vinExtractor);
+        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
+            repo.findByIdentity(firstId);
+            repo.findByIdentity(lastId);
+            repo.findByIdentity(missingId);
+            findInList(snapshotList, firstId);
+            findInList(snapshotList, lastId);
+            findInList(snapshotList, missingId);
         }
 
-        long mapFirstNs = measureMinNanos(() -> repository.findByIdentity(firstKey));
-        long listFirstNs = measureMinNanos(() -> linearSearch(itemsList, firstKey, vinExtractor));
+        long bestMapFirst = measureMapNsPerOp(repo, firstId);
+        long bestListFirst = measureListNsPerOp(snapshotList, firstId);
 
-        long mapLastNs = measureMinNanos(() -> repository.findByIdentity(lastKey));
-        long listLastNs = measureMinNanos(() -> linearSearch(itemsList, lastKey, vinExtractor));
+        long bestMapLast = measureMapNsPerOp(repo, lastId);
+        long bestListLast = measureListNsPerOp(snapshotList, lastId);
 
-        long mapMissingNs = measureMinNanos(() -> repository.findByIdentity(missingKey));
-        long listMissingNs = measureMinNanos(() -> linearSearch(itemsList, missingKey, vinExtractor));
+        long bestMapMissing = measureMapNsPerOp(repo, missingId);
+        long bestListMissing = measureListNsPerOp(snapshotList, missingId);
 
-        System.out.printf("First element   | Map: %,d ns | List: %,d ns%n", mapFirstNs, listFirstNs);
-        System.out.printf("Last element    | Map: %,d ns | List: %,d ns%n", mapLastNs, listLastNs);
-        System.out.printf("Missing element | Map: %,d ns | List: %,d ns%n", mapMissingNs, listMissingNs);
+        System.out.println("First element   | Map: " + bestMapFirst + " ns | List: " + bestListFirst + " ns");
+        System.out.println("Last element    | Map: " + bestMapLast + " ns | List: " + bestListLast + " ns");
+        System.out.println("Missing element | Map: " + bestMapMissing + " ns | List: " + bestListMissing + " ns");
     }
 
-    private static long measureMinNanos(Runnable operation) {
+    private static long measureMapNsPerOp(GenericRepository<Vehicle> repo, String id) {
         long best = Long.MAX_VALUE;
-        for (int i = 0; i < MEASURED_ITERATIONS; i++) {
+        for (int r = 0; r < ROUNDS; r++) {
             long start = System.nanoTime();
-            operation.run();
+            for (int i = 0; i < MAP_BATCH_SIZE; i++) {
+                repo.findByIdentity(id);
+            }
             long elapsed = System.nanoTime() - start;
-            if (elapsed < best) {
-                best = elapsed;
+            long perOp = elapsed / MAP_BATCH_SIZE;
+            if (perOp < best) {
+                best = perOp;
             }
         }
         return best;
     }
 
-    private static <E> Optional<E> linearSearch(
-            List<E> items, String identity, IdentityExtractor<E> extractor) {
-        for (E item : items) {
-            if (identity.equals(extractor.identityOf(item))) {
-                return Optional.of(item);
+    private static long measureListNsPerOp(List<Vehicle> list, String id) {
+        long best = Long.MAX_VALUE;
+        for (int r = 0; r < ROUNDS; r++) {
+            long start = System.nanoTime();
+            for (int i = 0; i < LIST_BATCH_SIZE; i++) {
+                findInList(list, id);
+            }
+            long elapsed = System.nanoTime() - start;
+            long perOp = elapsed / LIST_BATCH_SIZE;
+            if (perOp < best) {
+                best = perOp;
             }
         }
-        return Optional.empty();
+        return best;
+    }
+
+    private static Vehicle findInList(List<Vehicle> list, String id) {
+        for (Vehicle v : list) {
+            if (v.vinCode().equals(id)) {
+                return v;
+            }
+        }
+        return null;
     }
 }

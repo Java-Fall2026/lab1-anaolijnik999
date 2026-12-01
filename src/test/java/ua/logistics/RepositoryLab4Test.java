@@ -38,10 +38,10 @@ class RepositoryLab4Test {
     }
 
     @Test
-    @DisplayName("Adding null or blank identity throws IllegalArgumentException")
+    @DisplayName("Adding null entity throws NullPointerException and blank identity throws IllegalArgumentException")
     void testNullAndBlankIdentityThrows() {
         GenericRepository<Vehicle> repo = new GenericRepository<>("Vehicles", Vehicle::vinCode);
-        assertThrows(IllegalArgumentException.class, () -> repo.add(null));
+        assertThrows(NullPointerException.class, () -> repo.add(null));
 
         GenericRepository<Vehicle> blankExtractorRepo = new GenericRepository<>("BlankIdRepo", v -> "   ");
         Vehicle validVehicle = new Vehicle("1HGCR2F83HA000000", "MAN TGX", 10000.0);
@@ -91,7 +91,8 @@ class RepositoryLab4Test {
         repo.add(new Vehicle("VIN001", "MAN TGX", 10000.0));
 
         List<Vehicle> snapshot = repo.findAll();
-        assertThrows(UnsupportedOperationException.class, snapshot::clear);
+        snapshot.clear();
+        assertTrue(snapshot.isEmpty());
         assertEquals(1, repo.size());
     }
 

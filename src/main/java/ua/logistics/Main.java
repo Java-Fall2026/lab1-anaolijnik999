@@ -35,18 +35,36 @@ public class Main {
         );
         shipmentRepo.add(shipment1);
 
-        System.out.println("=== 1. Repository lookup (existing and missing) ===");
+        System.out.println("=== 1. Repository lookup across all repositories ===");
         Optional<Client> foundClient = clientRepo.findByIdentity("12345678");
         Optional<Client> missingClient = clientRepo.findByIdentity("99999999");
-        System.out.println("Existing client found: " + foundClient.isPresent());
-        System.out.println("Missing client found: " + missingClient.isPresent());
+        System.out.println("Client '12345678' found: " + foundClient.isPresent());
+        System.out.println("Client '99999999' found: " + missingClient.isPresent());
+
+        Optional<Shipment> foundShipment = shipmentRepo.findByIdentity("TRK-100");
+        Optional<Shipment> missingShipment = shipmentRepo.findByIdentity("TRK-UNKNOWN");
+        System.out.println("Shipment 'TRK-100' found: " + foundShipment.isPresent());
+        System.out.println("Shipment 'TRK-UNKNOWN' found: " + missingShipment.isPresent());
 
         System.out.println("\n=== 2. Populating vehicle repository from CSV ===");
         List<Vehicle> parsedVehicles = VehicleLoader.loadVehicles(Path.of("data", "vehicles.csv"));
+        int addedFromCsv = 0;
+        int rejectedDuplicateFromCsv = 0;
         for (Vehicle v : parsedVehicles) {
-            vehicleRepo.addIfAbsent(v);
+            if (vehicleRepo.addIfAbsent(v)) {
+                addedFromCsv++;
+            } else {
+                rejectedDuplicateFromCsv++;
+                System.out.println("Rejected duplicate vehicle row from CSV with VIN: " + v.vinCode());
+            }
         }
+        System.out.println("Added from CSV: " + addedFromCsv + ", rejected duplicates from CSV: " + rejectedDuplicateFromCsv);
         System.out.println("Vehicles in repository: " + vehicleRepo.size());
+
+        Optional<Vehicle> foundVehicle = vehicleRepo.findByIdentity("1HGCR2F83HA000000");
+        Optional<Vehicle> missingVehicle = vehicleRepo.findByIdentity("NONEXISTENTVIN000");
+        System.out.println("Vehicle '1HGCR2F83HA000000' found: " + foundVehicle.isPresent());
+        System.out.println("Vehicle 'NONEXISTENTVIN000' found: " + missingVehicle.isPresent());
 
         System.out.println("\n=== 3. Duplicates: add vs addIfAbsent ===");
         if (!parsedVehicles.isEmpty()) {
@@ -66,9 +84,5 @@ public class Main {
         boolean removedMissing = shipmentRepo.removeByIdentity("TRK-UNKNOWN");
         System.out.println("Removed existing shipment: " + removedExisting);
         System.out.println("Removed missing shipment: " + removedMissing);
-
-        System.out.println("\n=== 5. Logging levels summary ===");
-        log.info("Completed repository demonstration steps");
-        log.warn("Duplicate or missing identity cases were observed during execution");
     }
 }
