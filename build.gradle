@@ -39,3 +39,9 @@ tasks.withType(JavaCompile).configureEach {
 tasks.withType(JavaExec).configureEach {
     defaultCharacterEncoding = 'UTF-8'
 }
+
+tasks.register('runBenchmark', JavaExec) {
+    group = 'application'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'ua.logistics.repository.SearchBenchmark'
+}
