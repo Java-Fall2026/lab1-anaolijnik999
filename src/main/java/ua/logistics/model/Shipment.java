@@ -5,7 +5,14 @@ import ua.logistics.util.LogisticsUtils;
 import java.time.LocalDate;
 import java.util.Objects;
 
-public class Shipment {
+/**
+ * A shipment registered in the logistics system.
+ * <p>
+ * Natural order: by tracking number, which is the only field that {@code equals} and
+ * {@code hashCode} use. Therefore {@code compareTo} returns 0 exactly when {@code equals}
+ * returns {@code true}.
+ */
+public class Shipment implements Comparable<Shipment> {
 
     private final String trackingNumber;
     private final Client sender;
@@ -56,6 +63,16 @@ public class Shipment {
 
     public ShipmentStatus getStatus() {
         return status;
+    }
+
+    /**
+     * Compares by tracking number.
+     *
+     * @throws NullPointerException if {@code other} is {@code null}
+     */
+    @Override
+    public int compareTo(Shipment other) {
+        return trackingNumber.compareTo(other.trackingNumber);
     }
 
     @Override
